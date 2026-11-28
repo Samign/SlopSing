@@ -1,4 +1,5 @@
-audio-separator[gpu]
+audio-separator[gpu]   # use audio-separator[cpu] if you have no NVIDIA GPU
+swift-f0[audio]>=0.3.0
 librosa
 numpy
 soundfile

@@ -8,3 +8,7 @@ venv/
 env/
 share/
 pyvenv.cfg
+# Vocal Quest caches (lead stems, pitch tracks, uploads in progress)
+music/.cache/
+music/.upload-*
+__pycache__/

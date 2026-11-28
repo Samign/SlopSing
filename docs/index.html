@@ -5,7 +5,13 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%278%27 fill=%27%232563eb%27/%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%275.5%27 fill=%27none%27 stroke=%27white%27 stroke-width=%273.5%27/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/theme.css">
-<link rel="stylesheet" href="css/styles.css"></head>
+<link rel="stylesheet" href="css/styles.css">
+<style>
+#imp h3{margin:0 0 .5rem;font-size:1rem}
+#imp .txt{min-width:0;flex:1}
+#iLog{white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:16em;overflow:auto;margin:.25rem 0 0}
+#imp.busy #iLog{opacity:.9}
+</style></head>
 <body><div class="wrap">
 <header><h1><i></i>Vocal Quest</h1>
 <nav><button class="tab on" data-t="sing">Sing</button><button class="tab" data-t="kar" hidden>Karaoke</button><button class="tab" data-t="gtr">Guitar</button></nav></header>
@@ -57,6 +63,14 @@
 </div>
 <p class="hint" id="kinfo"></p>
 </div>
+<div class="card" id="imp">
+<h3>Add a song</h3>
+<p class="hint">Pick the audio file. Optionally add an UltraStar chart (.txt), lyrics (.lrc) or melody (.mid) for it. Hand-made charts are used first, then USDB is searched, and only if neither fits are notes generated.</p>
+<div class="row"><input type="file" id="iFiles" multiple accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.opus,.txt,.lrc,.mid,.midi"></div>
+<div class="row"><input class="txt" id="iArtist" placeholder="Artist" autocomplete="off"><input class="txt" id="iTitle" placeholder="Title" autocomplete="off"></div>
+<div class="row"><button class="btn p" id="iGo">Import and prepare</button><button class="btn" id="iRedo">Rebuild notes for selected song</button></div>
+<pre id="iLog" class="hint"></pre>
+</div>
 </main>
 <main id="gtr" hidden>
 <div class="card"><div class="big" id="gt">Tuner: pluck a string</div>
@@ -73,5 +87,6 @@
 <script src="js/sing.js"></script>
 <script src="js/vocals.js"></script>
 <script src="js/karaoke.js"></script>
+<script src="js/import.js"></script>
 <script src="js/guitar.js"></script>
 <script src="js/main.js"></script></body></html>

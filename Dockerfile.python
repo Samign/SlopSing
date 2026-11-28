@@ -3,8 +3,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg build-es
 WORKDIR /app
 COPY tools/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-RUN python -c "import torchaudio, soundfile, librosa; from audio_separator.separator import Separator; print('All audio dependencies OK')"
-COPY tools/prepare.py .
+RUN python -c "import torchaudio, soundfile, librosa, swift_f0; from audio_separator.separator import Separator; print('All audio dependencies OK')"
+COPY tools/prepare.py tools/ultrastar.py ./
 ENV TORCH_HOME=/models
 ENTRYPOINT ["python", "prepare.py"]
 CMD ["--music-dir", "/music"]

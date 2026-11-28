@@ -1,9 +1,10 @@
 /* Karaoke: sing along with the songs in your music/ folder */
-let own = { au: null, notes: null, lrc: null, title: "", key: "", busy: false }, LIB = {};
+let own = { au: null, notes: null, lrc: null, src: "", title: "", key: "", busy: false }, LIB = {};
 let kOff = 0, fr = { on: 0, tot: 0 }, kAu = null, kTitle = "", kLrc = null, lyrKey = "", kc = -9;
 const esc = s => s.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const setInfo = t => { $("#kinfo").textContent = t };
-const status = () => setInfo(`${own.lrc ? "Lyrics found" : "No lyrics found"} · ${own.notes && own.notes.length ? own.notes.length + " melody notes" : "no melody (freestyle scoring)"}. Ready.`);
+const SRC = { ultrastar: "notes from your UltraStar chart", usdb: "notes from a USDB chart", generated: "generated notes", midi: "notes from your MIDI file", browser: "notes detected in the browser (run the prepare step for better results)" };
+const status = () => setInfo(`${own.lrc ? "Lyrics found" : "No lyrics found"} · ${own.notes && own.notes.length ? `${own.notes.length} ${SRC[own.src] || "melody notes"}` : "no melody (freestyle scoring)"}. Ready.`);
 function parseLrc(t) {
   const o = [];
   t.split(/\r?\n/).forEach(l => {
@@ -98,13 +99,22 @@ async function startKar() {
   endKaraoke(); kOff = parseFloat($("#kOff").value) || 0;
   kTitle = own.title; kc = -9; lyrKey = ""; kAu = own.au;
   t0 = 0; score = 0; streak = 0; trail = []; lastAct = null; lvNow = 0; tol = .6; fr = { on: 0, tot: 0 };
-  let ns = own.notes && own.notes.length ? gateByLyrics(own.notes, own.lrc, kOff) : null;
-  if (ns && ns.length) ns = unifyRepeats(ns, own.lrc, kOff);
+  let ns = own.notes && own.notes.length ? own.notes : null;
+  if (ns && (own.src === "ultrastar" || own.src === "usdb")) {
+    /* Hand-made chart: use it exactly as written. Freestyle and rap notes are shown in the lyrics but not scored. */
+    ns = ns.filter(n => n.k !== "F" && n.k !== "R").map(n => ({ ...n, s: n.s + kOff, e: n.e + kOff }));
+  } else if (ns && own.src === "generated") {
+    ns = gateByLyrics(ns, own.lrc, kOff);
+  } else if (ns) {
+    ns = gateByLyrics(ns, own.lrc, kOff);
+    if (ns.length) ns = unifyRepeats(ns, own.lrc, kOff);
+    if (ns.length) { const md = medv(ns.map(n => n.m)); ns = ns.filter(n => Math.abs(n.m - md) <= 15) }
+  }
   if (ns && !ns.length) ns = null;
   let sh = 0;
   if (ns) {
     sh = pickShift(ns.map(n => n.m));
-    tg = ns.map(n => ({ m: n.m + sh, s: n.s, e: n.e, hit: 0, str: false, txt: "", ln: 0 }));
+    tg = ns.map(n => ({ m: n.m + sh, s: n.s, e: n.e, hit: 0, str: false, txt: n.t || n.txt || "", ln: n.ln || 0, gold: n.k === "G" }));
     const ms = tg.map(t => t.m); vr = [Math.min(...ms) - 2, Math.max(...ms) + 2];
     while (vr[1] - vr[0] < 14) { vr[0]--; vr[1]++ }
   }
@@ -116,7 +126,7 @@ async function startKar() {
   });
   clock = mkClock(own.au); mode = ns ? "play" : "free";
   setMsg(ns ? `Singing: ${kTitle}.${sh ? ` Moved ${sh > 0 ? "up" : "down"} ${Math.abs(sh / 12)} octave(s) to fit your voice.` : ""} Sing along as the blocks reach the line.`
-    : `Freestyle: ${kTitle}. No melody was found, so you are scored on how in tune you sing. Add a .mid file for note-by-note scoring.`);
+    : `Freestyle: ${kTitle}. No melody was found, so you are scored on how in tune you sing. Import an UltraStar chart or run the prepare step for note-by-note scoring.`);
 }
 let lyrIdx = -2, fills = [];
 /* Fill progress for a whole line: follows the sung notes when known, otherwise an estimate over the line. */
@@ -153,10 +163,10 @@ async function findLyrics(a, t) {
     return h ? parseLrc(h.syncedLyrics) : null;
   } catch (e) { return null }
 }
-async function loadLibrary() {
+async function loadLibrary(pick) {
   try {
-    const r = await fetch("music/"); if (!r.ok) return;
-    const g = {};
+    const r = await fetch("music/", { cache: "no-store" }); if (!r.ok) return;
+    const g = {}; document.querySelector('.tab[data-t="kar"]').hidden = false;
     for (const f of (await r.json()).filter(f => f.type === "file")) {
       const m = f.name.match(/^(.*)\.([^.]+)$/); if (!m) continue;
       const x = m[2].toLowerCase(); let k = m[1], slot = /^(mp3|m4a|aac|ogg|opus|wav|flac)$/.test(x) ? "audio" : x === "lrc" ? "lrc" : /^midi?$/.test(x) ? "mid" : null;
@@ -165,10 +175,14 @@ async function loadLibrary() {
       if (slot) (g[k] = g[k] || {})[slot] = f.name;
     }
     const ks = Object.keys(g).filter(k => g[k].audio).sort();
-    if (!ks.length) return;
+    if (!ks.length) { $("#ksong").innerHTML = ""; setInfo("No songs yet. Import one below."); return }
+    const prev = $("#ksong").value;
+    for (const k in LIB) delete LIB[k];
     ks.forEach(k => { LIB["lib:" + k] = { title: k, ...g[k] } });
     $("#ksong").innerHTML = ks.map(k => `<option value="lib:${esc(k).replace(/"/g, "&quot;")}">${esc(k)}</option>`).join("");
-    document.querySelector('.tab[data-t="kar"]').hidden = false;
+    const want = pick ? "lib:" + pick : prev;
+    if (want && LIB[want]) $("#ksong").value = want;
+    if (pick && own.key === "lib:" + pick) own.key = "";   // force a reload: its notes were just (re)made
     kSel();
   } catch (e) { }
 }
@@ -178,10 +192,10 @@ async function loadLib(v) {
   let off = "0"; try { off = localStorage.getItem("vqo:" + e.title) || "0" } catch (x) { }
   $("#kOff").value = off; $("#kB").textContent = S.k[e.title] || "–"; setInfo("Loading…");
   const u = n => "music/" + encodeURIComponent(n), m = e.title.split(/\s[-–]\s/);
-  let lrc = null, notes = null;
+  let lrc = null, notes = null, src = "";
   try {
-    lrc = e.lrc ? parseLrc(await (await fetch(u(e.lrc))).text()) : await findLyrics(m.length > 1 ? m[0].trim() : "", m.length > 1 ? m.slice(1).join(" - ").trim() : e.title);
-    if (e.notes) notes = (await (await fetch(u(e.notes))).json()).notes;
+    lrc = e.lrc ? parseLrc(await (await fetch(u(e.lrc), { cache: "no-store" })).text()) : await findLyrics(m.length > 1 ? m[0].trim() : "", m.length > 1 ? m.slice(1).join(" - ").trim() : e.title);
+    if (e.notes) { const j = await (await fetch(u(e.notes), { cache: "no-store" })).json(); notes = j.notes; src = j.source || "generated" }
     else {
       let frm = null;
       try { const c = localStorage.getItem("vqf3:" + e.title); if (c) frm = { f: c.split(",").map(x => x === "" ? null : +x), hs: .05, t0: .048 } } catch (x) { }
@@ -190,10 +204,10 @@ async function loadLib(v) {
         frm = await framesFromBlob(blob, (st, p) => { if (own.key === v) setInfo(`${st}… ${Math.round(p * 100)}%`) }, !!e.vocals);
         try { localStorage.setItem("vqf3:" + e.title, frm.f.map(x => x == null ? "" : x).join(",")) } catch (x) { }
       }
-      notes = e.mid ? alignMidi(parseMidi(await (await fetch(u(e.mid))).arrayBuffer()), frm) : framesToNotes(frm);
+      notes = e.mid ? alignMidi(parseMidi(await (await fetch(u(e.mid))).arrayBuffer()), frm) : framesToNotes(frm); src = e.mid ? "midi" : "browser";
     }
   } catch (x) { setInfo("Could not fully prepare this song. You can still sing it in freestyle mode.") }
-  if (own.key === v) { own.lrc = lrc; own.notes = notes; own.busy = false; status() }
+  if (own.key === v) { own.lrc = lrc; own.notes = notes; own.src = src; own.busy = false; status() }
 }
 const kSel = () => { const v = $("#ksong").value; if (v && own.key !== v) loadLib(v) };
 $("#ksong").onchange = kSel;
